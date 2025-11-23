@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AI-powered news finder using Google Gemini API">
+    <title>AI News Finder | Gemini-Powered News Discovery</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="styles.css">
+
+    <!-- Tailwind Config -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#8b5cf6',
+                        accent: '#ec4899',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="antialiased">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden fixed top-4 right-4 z-50 px-6 py-3 rounded-xl glass-card text-sm font-medium shadow-xl max-w-sm"></div>
+
+    <!-- Privacy Intro Screen -->
+    <div id="introScreen" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 animated-gradient-bg">
+        <div class="glass-card max-w-lg w-full p-6 sm:p-8 rounded-2xl intro-content">
+            <h2 class="text-2xl sm:text-3xl font-bold mb-4 text-gradient">
+                Welcome to AI News Finder
+            </h2>
+            <ul class="space-y-3 text-sm text-gray-700 mb-6">
+                <li class="intro-list-item">• We do not collect, store, or sell your personal data.</li>
+                <li class="intro-list-item">• Your Gemini API key is stored only in sessionStorage.</li>
+                <li class="intro-list-item">• Lightweight analytics without identifying users.</li>
+                <li class="intro-list-item">• No cookies or external trackers.</li>
+                <li class="intro-list-item">• Clear all data anytime from your browser.</li>
+            </ul>
+            <button id="agreeBtn" class="btn-primary w-full py-3 rounded-xl text-white font-semibold text-base sm:text-lg">
+                I Agree & Continue
+            </button>
+        </div>
+    </div>
+
+    <!-- backend Loading Screen -->
+    <div id="backendLoadingScreen" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 animated-gradient-bg">
+        <div class="text-center loading-content">
+            <div class="loader w-16 h-16 mx-auto mb-4"></div>
+            <p id="funnyLine" class="text-white text-base sm:text-lg font-medium mb-4 funny-line px-4"></p>
+            <button id="devSkipBtn" class="text-white/60 text-sm hover:text-white transition">
+                Skip wait (DEV ONLY)
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="mainDashboard" class="hidden min-h-screen py-4 sm:py-8 px-2 sm:px-4">
+        <div class="max-w-6xl mx-auto">
+
+            <!-- Header -->
+            <div class="text-center mb-6 sm:mb-8 animate-fadeIn">
+                <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white mb-2 drop-shadow-lg">
+                    AI News Finder
+                </h1>
+                <p class="text-white/90 text-sm sm:text-base md:text-lg">
+                    Powered by Google Gemini
+                </p>
+            </div>
+
+            <!-- Main Card -->
+            <div class="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 mb-4 sm:mb-6 animate-fadeInScale">
+
+                <!-- API Key Section -->
+                <div class="mb-6 sm:mb-8 section-card glass-card p-4 sm:p-6 rounded-xl sm:rounded-2xl">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-2">
+                        <h2 class="text-xl sm:text-2xl font-bold text-gray-800">API Configuration</h2>
+                        <button id="howToBtn" class="text-indigo-600 hover:text-indigo-800 text-sm font-medium text-left sm:text-right">
+                            How to get API key?
+                        </button>
+                    </div>
+
+                    <div class="api-key-container mb-3">
+                        <input
+                            type="password"
+                            id="apiKeyInput"
+                            placeholder="Enter your Gemini API key"
+                            class="api-key-input glass-input w-full px-4 py-3 rounded-xl text-sm sm:text-base"
+                        />
+                        <button id="validateKeyBtn" class="validate-btn btn-primary w-full sm:w-auto px-6 py-3 rounded-xl text-white font-semibold whitespace-nowrap">
+                            Validate
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-sm text-gray-600">Status:</span>
+                        <span id="keyStatus" class="px-3 py-1 rounded-lg text-xs sm:text-sm bg-gray-100 text-gray-600">
+                            Not checked
+                        </span>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-2">🔒 Your API key is never stored on our servers</p>
+                </div>
+
+                <!-- Topics Section -->
+                <div class="mb-6 sm:mb-8 section-card glass-card p-4 sm:p-6 rounded-xl sm:rounded-2xl">
+                    <h2 class="text-xl sm:text-2xl font-bold text-gray-800 mb-4">Select Topics</h2>
+                    <div id="topicChips" class="flex flex-wrap gap-2"></div>
+                    <p class="text-xs text-gray-500 mt-3">Click to select multiple topics</p>
+                </div>
+
+                <!-- Filters Section (Sort, Time Range, Language) -->
+                <div id="filtersContainer" class="responsive-grid-3 mb-6 sm:mb-8">
+                    <!-- Injected by script.js -->
+                </div>
+
+                <!-- Date Range Section -->
+                <div class="mb-6 sm:mb-8 section-card glass-card p-4 sm:p-6 rounded-xl sm:rounded-2xl">
+                    <h2 class="text-xl sm:text-2xl font-bold text-gray-800 mb-4">Date Range</h2>
+                    <div class="responsive-grid mb-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Start Date</label>
+                            <input type="date" id="startDate" class="glass-input w-full px-4 py-3 rounded-xl text-sm sm:text-base" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">End Date</label>
+                            <input type="date" id="endDate" class="glass-input w-full px-4 py-3 rounded-xl text-sm sm:text-base" />
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button class="date-preset-btn px-3 sm:px-4 py-2 rounded-lg bg-white border border-gray-200 text-xs sm:text-sm font-medium" data-preset="today">Today</button>
+                        <button class="date-preset-btn px-3 sm:px-4 py-2 rounded-lg bg-white border border-gray-200 text-xs sm:text-sm font-medium" data-preset="24h">Last 24h</button>
+                        <button class="date-preset-btn px-3 sm:px-4 py-2 rounded-lg bg-white border border-gray-200 text-xs sm:text-sm font-medium" data-preset="3d">3 Days</button>
+                        <button class="date-preset-btn px-3 sm:px-4 py-2 rounded-lg bg-white border border-gray-200 text-xs sm:text-sm font-medium" data-preset="7d">7 Days</button>
+                        <button class="date-preset-btn px-3 sm:px-4 py-2 rounded-lg bg-white border border-gray-200 text-xs sm:text-sm font-medium" data-preset="30d">30 Days</button>
+                    </div>
+                </div>
+
+                <!-- Output Format Section -->
+                <div class="mb-6 sm:mb-8 section-card glass-card p-4 sm:p-6 rounded-xl sm:rounded-2xl">
+                    <h2 class="text-xl sm:text-2xl font-bold text-gray-800 mb-4">Output Format</h2>
+                    <select id="outputFormat" class="glass-input w-full px-4 py-3 rounded-xl mb-4 text-sm sm:text-base">
+                        <option value="default_json">Default JSON</option>
+                        <option value="twitter_thread">Twitter Thread Style</option>
+                        <option value="minimal_headlines">Minimal Headlines</option>
+                        <option value="tech_journalist">Tech Journalist Format</option>
+                        <option value="bullet_digest">Bullet Digest</option>
+                        <option value="custom">Custom Format</option>
+                    </select>
+
+                    <!-- Format Preview -->
+                    <div id="formatPreview" class="output-preview p-4 rounded-xl text-xs sm:text-sm text-gray-700 hidden">
+                        <div class="font-semibold mb-2">Preview:</div>
+                        <div id="formatPreviewContent" class="whitespace-pre-wrap"></div>
+                    </div>
+
+                    <!-- Custom Format Builder -->
+                    <div id="customFormatSection" class="hidden mt-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Custom Template</label>
+                        <textarea
+                            id="customFormatArea"
+                            rows="6"
+                            class="glass-input w-full px-4 py-3 rounded-xl font-mono text-xs sm:text-sm"
+                            placeholder="Use variables: {{title}}, {{datetime}}, {{summary}}, {{link}}, {{hashtags}}"
+                        ></textarea>
+                        <button id="saveCustomFormat" class="mt-2 px-4 py-2 bg-indigo-100 text-indigo-700 rounded-lg hover:bg-indigo-600 hover:text-white transition font-medium text-sm">
+                            Save Custom Format
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Generate Button -->
+                <button id="runBtn" class="btn-primary w-full py-3 sm:py-4 rounded-xl text-white text-base sm:text-lg font-bold">
+                    Generate News
+                </button>
+
+            </div>
+
+            <!-- Results Section -->
+            <div class="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8">
+                <h2 class="text-xl sm:text-2xl font-bold text-gray-800 mb-4 sm:mb-6">Results</h2>
+
+                <!-- Loader -->
+                <div id="loaderArea" class="hidden text-center py-12">
+                    <div class="loader w-16 h-16 mx-auto mb-4"></div>
+                    <p class="text-gray-600 text-sm sm:text-base">Searching and analyzing news...</p>
+                </div>
+
+                <!-- Placeholder -->
+                <div id="resultsPlaceholder" class="text-center py-12">
+                    <div class="text-4xl sm:text-6xl mb-4">📰</div>
+                    <p class="text-gray-500 text-sm sm:text-base">Your news results will appear here</p>
+                </div>
+
+                <!-- Results Container -->
+                <div id="newsResults" class="space-y-4"></div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Help Modal -->
+    <div id="howToModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-overlay">
+        <div class="glass-card max-w-2xl w-full p-6 sm:p-8 rounded-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-xl sm:text-2xl font-bold text-gray-800">How to get Gemini API Key</h3>
+                <button id="closeModalBtn" class="text-gray-500 hover:text-gray-700 text-3xl leading-none">&times;</button>
+            </div>
+
+            <ol class="space-y-3 text-sm sm:text-base text-gray-700 mb-6">
+                <li>1. Visit <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-indigo-600 hover:underline font-medium">Gemini API Key Generator</a></li>
+                <li>2. Click "Create API key" and copy it</li>
+                <li>3. Paste the key in the input field above</li>
+                <li>4. Keep your key private and never share it publicly</li>
+            </ol>
+
+            <!-- Video Tutorials -->
+            <div id="videoTutorials" class="space-y-4 mb-6"></div>
+
+            <button id="closeModalBtn2" class="btn-primary w-full py-3 rounded-xl text-white font-semibold">
+                Got it!
+            </button>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="config.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
